@@ -1,14 +1,16 @@
 use std::future::IntoFuture;
 
+#[cfg(not(target_os = "wasi"))]
+use crate::{Response, response::ResponseFuture};
+
 use crate::{
+    Client, Error,
     request::{Request, TryIntoRequest},
-    response::ResponseFuture,
     routing::Route,
-    Client, Error, Response,
 };
 use twilight_model::{
     application::EmojiList,
-    id::{marker::ApplicationMarker, Id},
+    id::{Id, marker::ApplicationMarker},
 };
 
 #[must_use = "requests must be configured and executed"]
@@ -26,6 +28,7 @@ impl<'a> ListApplicationEmojis<'a> {
     }
 }
 
+#[cfg(not(target_os = "wasi"))]
 impl IntoFuture for ListApplicationEmojis<'_> {
     type Output = Result<Response<EmojiList>, Error>;
 

@@ -1,5 +1,5 @@
 mod builder;
-mod connector;
+pub(crate) mod connector;
 mod interaction;
 
 pub use self::{builder::ClientBuilder, interaction::InteractionClient};
@@ -19,18 +19,22 @@ use crate::request::{
 };
 #[allow(deprecated)]
 use crate::{
-    client::connector::Connector,
+    API_VERSION,
     error::{Error, ErrorType},
     request::{
+        GetCurrentAuthorizationInformation, GetGateway, GetUserApplicationInfo, GetVoiceRegions,
+        Method, Request, UpdateCurrentUserApplication,
         channel::{
+            CreatePin, CreateTypingTrigger, DeleteChannel, DeleteChannelPermission, DeletePin,
+            FollowNewsChannel, GetChannel, GetPins, UpdateChannel, UpdateChannelPermission,
             invite::{CreateInvite, DeleteInvite, GetChannelInvites, GetInvite},
             message::{
                 CreateMessage, CrosspostMessage, DeleteMessage, DeleteMessages, GetChannelMessages,
                 GetMessage, UpdateMessage,
             },
             reaction::{
-                delete_reaction::TargetUser, CreateReaction, DeleteAllReaction, DeleteAllReactions,
-                DeleteReaction, GetReactions, RequestReactionType,
+                CreateReaction, DeleteAllReaction, DeleteAllReactions, DeleteReaction,
+                GetReactions, RequestReactionType, delete_reaction::TargetUser,
             },
             stage::{
                 CreateStageInstance, DeleteStageInstance, GetStageInstance, UpdateStageInstance,
@@ -46,10 +50,14 @@ use crate::{
                 GetChannelWebhooks, GetWebhook, GetWebhookMessage, UpdateWebhook,
                 UpdateWebhookMessage, UpdateWebhookWithToken,
             },
-            CreatePin, CreateTypingTrigger, DeleteChannel, DeleteChannelPermission, DeletePin,
-            FollowNewsChannel, GetChannel, GetPins, UpdateChannel, UpdateChannelPermission,
         },
         guild::{
+            CreateGuildChannel, CreateGuildPrune, DeleteGuild, GetActiveThreads, GetAuditLog,
+            GetGuild, GetGuildChannels, GetGuildInvites, GetGuildOnboarding, GetGuildPreview,
+            GetGuildPruneCount, GetGuildVanityUrl, GetGuildVoiceRegions, GetGuildWebhooks,
+            GetGuildWelcomeScreen, GetGuildWidget, GetGuildWidgetSettings, UpdateCurrentMember,
+            UpdateGuild, UpdateGuildChannelPositions, UpdateGuildMfa, UpdateGuildWelcomeScreen,
+            UpdateGuildWidgetSettings,
             auto_moderation::{
                 CreateAutoModerationRule, DeleteAutoModerationRule, GetAutoModerationRule,
                 GetGuildAutoModerationRules, UpdateAutoModerationRule,
@@ -62,7 +70,8 @@ use crate::{
                 RemoveRoleFromMember, SearchGuildMembers, UpdateGuildMember,
             },
             role::{
-                CreateRole, DeleteRole, GetGuildRoles, GetRole, UpdateRole, UpdateRolePositions,
+                CreateRole, DeleteRole, GetGuildRoleMemberCounts, GetGuildRoles, GetRole,
+                UpdateRole, UpdateRolePositions,
             },
             sticker::{
                 CreateGuildSticker, DeleteGuildSticker, GetGuildSticker, GetGuildStickers,
@@ -70,12 +79,6 @@ use crate::{
             },
             update_guild_onboarding::{UpdateGuildOnboarding, UpdateGuildOnboardingFields},
             user::{UpdateCurrentUserVoiceState, UpdateUserVoiceState},
-            CreateGuild, CreateGuildChannel, CreateGuildPrune, DeleteGuild, GetActiveThreads,
-            GetAuditLog, GetGuild, GetGuildChannels, GetGuildInvites, GetGuildOnboarding,
-            GetGuildPreview, GetGuildPruneCount, GetGuildVanityUrl, GetGuildVoiceRegions,
-            GetGuildWebhooks, GetGuildWelcomeScreen, GetGuildWidget, GetGuildWidgetSettings,
-            UpdateCurrentMember, UpdateGuild, UpdateGuildChannelPositions, UpdateGuildMfa,
-            UpdateGuildWelcomeScreen, UpdateGuildWidgetSettings,
         },
         poll::{EndPoll, GetAnswerVoters},
         scheduled_event::{
@@ -92,43 +95,43 @@ use crate::{
             GetCurrentUserGuildMember, GetCurrentUserGuilds, GetUser, LeaveGuild,
             UpdateCurrentUser,
         },
-        GetCurrentAuthorizationInformation, GetGateway, GetUserApplicationInfo, GetVoiceRegions,
-        Method, Request, UpdateCurrentUserApplication,
     },
-    response::ResponseFuture,
-    API_VERSION,
 };
+#[cfg(not(target_os = "wasi"))]
+use crate::{client::connector::Connector, response::ResponseFuture};
 use http::header::{
-    HeaderMap, HeaderValue, AUTHORIZATION, CONTENT_LENGTH, CONTENT_TYPE, USER_AGENT,
+    AUTHORIZATION, CONTENT_LENGTH, CONTENT_TYPE, HeaderMap, HeaderValue, USER_AGENT,
 };
 use http_body_util::Full;
+#[cfg(not(target_os = "wasi"))]
 use hyper::body::Bytes;
+#[cfg(not(target_os = "wasi"))]
 use hyper_util::client::legacy::Client as HyperClient;
 use std::{
     fmt::{Debug, Formatter, Result as FmtResult},
     ops::Deref,
     sync::{
-        atomic::{AtomicBool, Ordering},
         Arc,
+        atomic::{AtomicBool, Ordering},
     },
     time::Duration,
 };
-use tokio::time;
-use twilight_http_ratelimiting::Ratelimiter;
+#[cfg(not(target_os = "wasi"))]
+use twilight_http_ratelimiting::{Endpoint, RateLimiter};
 use twilight_model::{
-    channel::{message::AllowedMentions, ChannelType},
+    channel::{ChannelType, message::AllowedMentions},
     guild::{
-        auto_moderation::AutoModerationEventType, scheduled_event::PrivacyLevel, MfaLevel,
-        RolePosition,
+        MfaLevel, RolePosition, auto_moderation::AutoModerationEventType,
+        scheduled_event::PrivacyLevel,
     },
     http::{channel_position::Position, permission_overwrite::PermissionOverwrite},
     id::{
+        Id,
         marker::{
             ApplicationMarker, AutoModerationRuleMarker, ChannelMarker, EmojiMarker,
             EntitlementMarker, GuildMarker, IntegrationMarker, MessageMarker, RoleMarker,
             ScheduledEventMarker, SkuMarker, StickerMarker, UserMarker, WebhookMarker,
         },
-        Id,
     },
 };
 
@@ -241,14 +244,15 @@ impl Deref for Token {
 ///
 /// [here]: https://discord.com/developers/applications
 #[derive(Debug)]
+#[cfg(not(target_os = "wasi"))]
 pub struct Client {
     pub(crate) default_allowed_mentions: Option<AllowedMentions>,
     default_headers: Option<HeaderMap>,
     http: HyperClient<Connector, Full<Bytes>>,
     proxy: Option<Box<str>>,
-    ratelimiter: Option<Box<dyn Ratelimiter>>,
+    ratelimiter: Option<RateLimiter>,
     timeout: Duration,
-    /// Whether the token has been invalidated.
+    /// Whether the token is invalidated.
     ///
     /// Whether an invalid token is tracked can be configured via
     /// [`ClientBuilder::remember_invalid_token`].
@@ -257,8 +261,40 @@ pub struct Client {
     use_http: bool,
 }
 
+/// Twilight's http client.
+///
+/// # Interactions
+///
+/// HTTP interaction requests may be accessed via the [`Client::interaction`]
+/// method.
+///
+/// # Using the client in multiple tasks
+///
+/// To use a client instance in multiple tasks, consider wrapping it in an
+/// [`std::sync::Arc`] or [`std::rc::Rc`].
+///
+/// # Examples
+///
+/// Use [`ClientBuilder`] to create a client called `client`:
+/// ```no_run
+/// use twilight_http::Client;
+///
+/// # fn main() -> Result<(), Box<dyn std::error::Error>> {
+/// let client = Client::builder().build();
+/// # Ok(()) }
+/// ```
+///
+/// All the examples on this page assume you have already created a client, and have named it
+/// `client`.
+#[derive(Debug)]
+#[cfg(target_os = "wasi")]
+pub struct Client {
+    pub(crate) default_allowed_mentions: Option<AllowedMentions>,
+}
+
 impl Client {
     /// Create a new client with a token.
+    #[cfg(not(target_os = "wasi"))]
     pub fn new(token: String) -> Self {
         ClientBuilder::default().token(token).build()
     }
@@ -274,6 +310,7 @@ impl Client {
     ///
     /// If the initial token provided is not prefixed with `Bot `, it will be, and this method
     /// reflects that.
+    #[cfg(not(target_os = "wasi"))]
     pub fn token(&self) -> Option<&str> {
         self.token.as_deref()
     }
@@ -333,8 +370,9 @@ impl Client {
     ///
     /// This will return `None` only if ratelimit handling
     /// has been explicitly disabled in the [`ClientBuilder`].
-    pub fn ratelimiter(&self) -> Option<&dyn Ratelimiter> {
-        self.ratelimiter.as_ref().map(AsRef::as_ref)
+    #[cfg(not(target_os = "wasi"))]
+    pub const fn ratelimiter(&self) -> Option<&RateLimiter> {
+        self.ratelimiter.as_ref()
     }
 
     /// Get an auto moderation rule in a guild.
@@ -655,7 +693,7 @@ impl Client {
     /// use twilight_model::{
     ///     guild::Permissions,
     ///     http::permission_overwrite::{PermissionOverwrite, PermissionOverwriteType},
-    ///     id::{marker::RoleMarker, Id},
+    ///     id::{Id, marker::RoleMarker},
     /// };
     ///
     /// let channel_id = Id::new(123);
@@ -811,7 +849,7 @@ impl Client {
     ///
     /// # Examples
     ///
-    /// Get emojis for the application `100`:
+    /// Get entitlements for the application `100`:
     ///
     /// ```no_run
     /// # use twilight_http::Client;
@@ -935,21 +973,6 @@ impl Client {
         GetGuild::new(self, guild_id)
     }
 
-    /// Create a new request to create a guild.
-    ///
-    /// The minimum length of the name is 2 UTF-16 characters and the maximum is 100 UTF-16
-    /// characters. This endpoint can only be used by bots in less than 10 guilds.
-    ///
-    /// # Errors
-    ///
-    /// Returns a [`CreateGuildErrorType::NameInvalid`] error type if the name
-    /// length is too short or too long.
-    ///
-    /// [`CreateGuildErrorType::NameInvalid`]: crate::request::guild::create_guild::CreateGuildErrorType::NameInvalid
-    pub fn create_guild(&self, name: String) -> CreateGuild<'_> {
-        CreateGuild::new(self, name)
-    }
-
     /// Delete a guild permanently. The user must be the owner.
     pub const fn delete_guild(&self, guild_id: Id<GuildMarker>) -> DeleteGuild<'_> {
         DeleteGuild::new(self, guild_id)
@@ -1006,7 +1029,7 @@ impl Client {
         &self,
         guild_id: Id<GuildMarker>,
         fields: UpdateGuildOnboardingFields,
-    ) -> UpdateGuildOnboarding {
+    ) -> UpdateGuildOnboarding<'_> {
         UpdateGuildOnboarding::new(self, guild_id, fields)
     }
 
@@ -1685,6 +1708,14 @@ impl Client {
     /// Get the roles of a guild.
     pub const fn roles(&self, guild_id: Id<GuildMarker>) -> GetGuildRoles<'_> {
         GetGuildRoles::new(self, guild_id)
+    }
+
+    /// Get the role member counts of a guild.
+    pub const fn role_member_counts(
+        &self,
+        guild_id: Id<GuildMarker>,
+    ) -> GetGuildRoleMemberCounts<'_> {
+        GetGuildRoleMemberCounts::new(self, guild_id)
     }
 
     /// Get a role of a guild.
@@ -2796,6 +2827,9 @@ impl Client {
 
     /// Adds an emoji to an application
     ///
+    /// Needs to be base64 encoded and prefixed and tagged.
+    /// Can be up to 128x128 in size
+    ///
     /// # Examples
     ///
     /// ```no_run
@@ -2809,7 +2843,7 @@ impl Client {
     /// let application_id = Id::new(1);
     ///
     /// client
-    ///     .add_application_emoji(application_id, "emoji name", "emoji image")
+    ///     .add_application_emoji(application_id, "name", "data:image/png;base64,image_data")
     ///     .await?;
     ///
     /// # Ok(()) }
@@ -2890,6 +2924,7 @@ impl Client {
     /// token has become invalid due to expiration, revocation, etc.
     ///
     /// [`Response`]: super::response::Response
+    #[cfg(not(target_os = "wasi"))]
     pub fn request<T>(&self, request: Request) -> ResponseFuture<T> {
         match self.try_request::<T>(request) {
             Ok(future) => future,
@@ -2897,14 +2932,15 @@ impl Client {
         }
     }
 
+    #[cfg(not(target_os = "wasi"))]
     fn try_request<T>(&self, request: Request) -> Result<ResponseFuture<T>, Error> {
-        if let Some(token_invalidated) = self.token_invalidated.as_ref() {
-            if token_invalidated.load(Ordering::Relaxed) {
-                return Err(Error {
-                    kind: ErrorType::Unauthorized,
-                    source: None,
-                });
-            }
+        if let Some(token_invalidated) = self.token_invalidated.as_ref()
+            && token_invalidated.load(Ordering::Relaxed)
+        {
+            return Err(Error {
+                kind: ErrorType::Unauthorized,
+                source: None,
+            });
         }
 
         let Request {
@@ -2912,8 +2948,7 @@ impl Client {
             form,
             headers: req_headers,
             method,
-            path,
-            ratelimit_path,
+            mut path,
             use_authorization_token,
         } = request;
 
@@ -2921,24 +2956,21 @@ impl Client {
         let host = self.proxy.as_deref().unwrap_or("discord.com");
 
         let url = format!("{protocol}://{host}/api/v{API_VERSION}/{path}");
-        tracing::debug!(?url);
 
         let mut builder = hyper::Request::builder().method(method.name()).uri(&url);
 
-        if use_authorization_token {
-            if let Some(token) = self.token.as_deref() {
-                let value = HeaderValue::from_str(token).map_err(|source| {
-                    let name = AUTHORIZATION.to_string();
+        if use_authorization_token && let Some(token) = self.token.as_deref() {
+            let value = HeaderValue::from_str(token).map_err(|source| {
+                let name = AUTHORIZATION.to_string();
 
-                    Error {
-                        kind: ErrorType::CreatingHeader { name },
-                        source: Some(Box::new(source)),
-                    }
-                })?;
-
-                if let Some(headers) = builder.headers_mut() {
-                    headers.insert(AUTHORIZATION, value);
+                Error {
+                    kind: ErrorType::CreatingHeader { name },
+                    source: Some(Box::new(source)),
                 }
+            })?;
+
+            if let Some(headers) = builder.headers_mut() {
+                headers.insert(AUTHORIZATION, value);
             }
         }
 
@@ -2986,10 +3018,10 @@ impl Client {
             builder.body(Full::default())
         };
 
-        let inner = self.http.request(try_req.map_err(|source| Error {
+        let http_request = try_req.map_err(|source| Error {
             kind: ErrorType::BuildingRequest,
             source: Some(Box::new(source)),
-        })?);
+        })?;
 
         // For requests that don't use an authorization token we don't need to
         // remember whether the token is invalid. This may be for requests such
@@ -2998,13 +3030,20 @@ impl Client {
             .then(|| self.token_invalidated.clone())
             .flatten();
 
-        Ok(if let Some(ratelimiter) = &self.ratelimiter {
-            let tx_future = ratelimiter.wait_for_ticket(ratelimit_path);
+        if let Some(i) = path.find('?') {
+            path.truncate(i);
+        }
+        let response = ResponseFuture::new(
+            self.http.clone(),
+            invalid_token,
+            http_request,
+            tracing::info_span!("request", method = method.name(), path),
+            self.timeout,
+            self.ratelimiter.clone(),
+            Endpoint { method, path },
+        );
 
-            ResponseFuture::ratelimit(invalid_token, inner, self.timeout, tx_future)
-        } else {
-            ResponseFuture::new(Box::pin(time::timeout(self.timeout, inner)), invalid_token)
-        })
+        Ok(response)
     }
 }
 
