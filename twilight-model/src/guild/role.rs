@@ -15,7 +15,8 @@ pub struct Role {
         note = "Deprecated by Discord in favour for the new ``colors`` field."
     )]
     pub color: u32,
-    pub colors: RoleColors,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub colors: Option<RoleColors>,
     pub hoist: bool,
     /// Icon image hash.
     ///
