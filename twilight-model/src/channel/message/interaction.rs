@@ -104,7 +104,7 @@ mod tests {
                 Token::NewtypeStruct { name: "Id" },
                 Token::Str("1"),
                 Token::Str("type"),
-                Token::U8(InteractionType::ApplicationCommand as u8),
+                Token::U8(InteractionType::ApplicationCommand.into()),
                 Token::Str("member"),
                 Token::Some,
                 Token::Struct {

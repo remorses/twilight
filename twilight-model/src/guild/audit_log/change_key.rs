@@ -161,6 +161,9 @@ pub enum AuditLogChangeKey {
     WidgetChannelId,
     /// Whether a widget is enabled.
     WidgetEnabled,
+    /// Variant value is unknown to the library.
+    #[serde(other)]
+    Unknown,
 }
 
 impl AuditLogChangeKey {
@@ -256,6 +259,7 @@ impl AuditLogChangeKey {
             Self::VerificationLevel => "verification_level",
             Self::WidgetChannelId => "widget_channel_id",
             Self::WidgetEnabled => "widget_enabled",
+            Self::Unknown => "unknown",
         }
     }
 }

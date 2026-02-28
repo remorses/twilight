@@ -311,6 +311,9 @@ impl<'de> Deserialize<'de> for CommandDataOption {
                                 return Err(DeError::invalid_type(val.as_unexpected(), &"user id"));
                             }
                         }
+                        CommandOptionType::Unknown(_) => {
+                            return Err(DeError::custom("unknown command option type"));
+                        }
                     }
                 };
 
@@ -639,7 +642,7 @@ mod tests {
                 Token::Str("name"),
                 Token::Str("cat"),
                 Token::Str("type"),
-                Token::U8(CommandOptionType::Integer as u8),
+                Token::U8(CommandOptionType::Integer.into()),
                 Token::Str("value"),
                 Token::I64(42),
                 Token::StructEnd,
@@ -700,7 +703,7 @@ mod tests {
                 Token::Str("name"),
                 Token::Str("cat"),
                 Token::Str("type"),
-                Token::U8(CommandOptionType::Integer as u8),
+                Token::U8(CommandOptionType::Integer.into()),
                 Token::Str("value"),
                 Token::I64(42),
                 Token::StructEnd,
@@ -714,7 +717,7 @@ mod tests {
                 Token::Str("name"),
                 Token::Str("dog"),
                 Token::Str("type"),
-                Token::U8(CommandOptionType::String as u8),
+                Token::U8(CommandOptionType::String.into()),
                 Token::Str("value"),
                 Token::String("Shiba"),
                 Token::StructEnd,
@@ -762,7 +765,7 @@ mod tests {
                 Token::Str("name"),
                 Token::Str("cat"),
                 Token::Str("type"),
-                Token::U8(CommandOptionType::SubCommand as u8),
+                Token::U8(CommandOptionType::SubCommand.into()),
                 Token::StructEnd,
                 Token::SeqEnd,
                 Token::StructEnd,
@@ -787,7 +790,7 @@ mod tests {
                 Token::Str("name"),
                 Token::Str("opt"),
                 Token::Str("type"),
-                Token::U8(CommandOptionType::Number as u8),
+                Token::U8(CommandOptionType::Number.into()),
                 Token::Str("value"),
                 Token::I64(5),
                 Token::StructEnd,
@@ -818,7 +821,7 @@ mod tests {
                 Token::Str("name"),
                 Token::Str("opt"),
                 Token::Str("type"),
-                Token::U8(CommandOptionType::Number as u8),
+                Token::U8(CommandOptionType::Number.into()),
                 Token::Str("value"),
                 Token::String("not a number"),
                 Token::StructEnd,
@@ -846,7 +849,7 @@ mod tests {
                 Token::Str("name"),
                 Token::Str("opt"),
                 Token::Str("type"),
-                Token::U8(CommandOptionType::Number as u8),
+                Token::U8(CommandOptionType::Number.into()),
                 Token::Str("value"),
                 Token::String("1"),
                 Token::StructEnd,
@@ -871,7 +874,7 @@ mod tests {
                 Token::Str("name"),
                 Token::Str("opt"),
                 Token::Str("type"),
-                Token::U8(CommandOptionType::String as u8),
+                Token::U8(CommandOptionType::String.into()),
                 Token::Str("value"),
                 Token::String("0001"),
                 Token::StructEnd,

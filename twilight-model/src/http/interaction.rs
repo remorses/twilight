@@ -8,7 +8,6 @@ use crate::{
     poll::Poll,
 };
 use serde::{Deserialize, Serialize};
-use serde_repr::{Deserialize_repr, Serialize_repr};
 
 /// Interaction response sent to Discord.
 ///
@@ -81,30 +80,30 @@ pub struct InteractionResponseData {
 }
 
 /// Type of interaction response.
-#[derive(Clone, Copy, Debug, Deserialize_repr, Eq, Hash, PartialEq, Serialize_repr)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, Hash, PartialEq, Serialize)]
 #[non_exhaustive]
-#[repr(u8)]
+#[serde(from = "u8", into = "u8")]
 pub enum InteractionResponseType {
     /// Used when responding to a Ping from Discord.
-    Pong = 1,
+    Pong,
     /// Responds to an interaction with a message.
-    ChannelMessageWithSource = 4,
+    ChannelMessageWithSource,
     /// Acknowledges an interaction, showing a loading state, and allowing for
     /// the message to be edited later.
-    DeferredChannelMessageWithSource = 5,
+    DeferredChannelMessageWithSource,
     /// Acknowledges a component interaction, allowing for the message to be
     /// edited later.
     ///
     /// This is only valid for components and modal submits.
-    DeferredUpdateMessage = 6,
+    DeferredUpdateMessage,
     /// Acknowledges a component interaction and edits the message.
     ///
     /// This is only valid for components and modal submits.
-    UpdateMessage = 7,
+    UpdateMessage,
     /// Respond to an autocomplete interaction with suggested choices.
-    ApplicationCommandAutocompleteResult = 8,
+    ApplicationCommandAutocompleteResult,
     /// Respond to an interaction with a popup modal.
-    Modal = 9,
+    Modal,
     /// Respond to an interaction with an upgrade button, only available
     /// for apps with monetization enabled
     ///
@@ -112,7 +111,43 @@ pub enum InteractionResponseType {
     /// with an [`Button`](crate::channel::message::component::Button) with the style [`ButtonStyle::Premium`](crate::channel::message::component::ButtonStyle)
     /// instead.
     #[deprecated(note = "Deprecated by Discord in favor of Premium Buttons")]
-    PremiumRequired = 10,
+    PremiumRequired,
+    /// Variant value is unknown to the library.
+    Unknown(u8),
+}
+
+impl From<u8> for InteractionResponseType {
+    fn from(value: u8) -> Self {
+        match value {
+            1 => InteractionResponseType::Pong,
+            4 => InteractionResponseType::ChannelMessageWithSource,
+            5 => InteractionResponseType::DeferredChannelMessageWithSource,
+            6 => InteractionResponseType::DeferredUpdateMessage,
+            7 => InteractionResponseType::UpdateMessage,
+            8 => InteractionResponseType::ApplicationCommandAutocompleteResult,
+            9 => InteractionResponseType::Modal,
+            #[allow(deprecated)]
+            10 => InteractionResponseType::PremiumRequired,
+            unknown => InteractionResponseType::Unknown(unknown),
+        }
+    }
+}
+
+impl From<InteractionResponseType> for u8 {
+    fn from(value: InteractionResponseType) -> Self {
+        match value {
+            InteractionResponseType::Pong => 1,
+            InteractionResponseType::ChannelMessageWithSource => 4,
+            InteractionResponseType::DeferredChannelMessageWithSource => 5,
+            InteractionResponseType::DeferredUpdateMessage => 6,
+            InteractionResponseType::UpdateMessage => 7,
+            InteractionResponseType::ApplicationCommandAutocompleteResult => 8,
+            InteractionResponseType::Modal => 9,
+            #[allow(deprecated)]
+            InteractionResponseType::PremiumRequired => 10,
+            InteractionResponseType::Unknown(unknown) => unknown,
+        }
+    }
 }
 
 #[cfg(test)]
@@ -217,7 +252,7 @@ mod tests {
                     len: 2,
                 },
                 Token::Str("type"),
-                Token::U8(InteractionResponseType::ChannelMessageWithSource as u8),
+                Token::U8(u8::from(InteractionResponseType::ChannelMessageWithSource)),
                 Token::Str("data"),
                 Token::Some,
                 Token::Struct {

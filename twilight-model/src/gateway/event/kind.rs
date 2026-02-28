@@ -92,6 +92,9 @@ pub enum EventType {
     VoiceServerUpdate,
     VoiceStateUpdate,
     WebhooksUpdate,
+    /// Variant value is unknown to the library.
+    #[serde(other)]
+    Unknown,
 }
 
 impl EventType {
@@ -171,6 +174,7 @@ impl EventType {
             | Self::GatewayHello
             | Self::GatewayInvalidateSession
             | Self::GatewayReconnect => None,
+            Self::Unknown => None,
         }
     }
 }

@@ -412,6 +412,7 @@ impl From<EventType> for EventTypeFlags {
             EventType::VoiceServerUpdate => Self::VOICE_SERVER_UPDATE,
             EventType::VoiceStateUpdate => Self::VOICE_STATE_UPDATE,
             EventType::WebhooksUpdate => Self::WEBHOOKS_UPDATE,
+            EventType::Unknown => Self::empty(),
         }
     }
 }

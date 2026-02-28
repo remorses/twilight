@@ -445,6 +445,7 @@ impl<'de> Visitor<'de> for InteractionVisitor {
 
                 Some(InteractionData::ModalSubmit(data))
             }
+            InteractionType::Unknown(_) => None,
         };
 
         let entitlements = entitlements.unwrap_or_default();
@@ -809,7 +810,7 @@ mod tests {
                 Token::Str("name"),
                 Token::Str("member"),
                 Token::Str("type"),
-                Token::U8(CommandOptionType::User as u8),
+                Token::U8(CommandOptionType::User.into()),
                 Token::Str("value"),
                 Token::NewtypeStruct { name: "Id" },
                 Token::Str("600"),
@@ -918,7 +919,7 @@ mod tests {
                 Token::NewtypeStruct { name: "Id" },
                 Token::Str("500"),
                 Token::Str("type"),
-                Token::U8(InteractionType::ApplicationCommand as u8),
+                Token::U8(InteractionType::ApplicationCommand.into()),
                 Token::Str("locale"),
                 Token::Some,
                 Token::Str("en-GB"),

@@ -1,6 +1,5 @@
 use crate::channel::ChannelType;
 use serde::{Deserialize, Serialize};
-use serde_repr::{Deserialize_repr, Serialize_repr};
 use std::{
     cmp::Eq,
     collections::HashMap,
@@ -317,21 +316,61 @@ impl CommandOptionValue {
 }
 
 /// Type of a [`CommandOption`].
-#[derive(Clone, Copy, Debug, Deserialize_repr, Eq, Hash, PartialEq, Serialize_repr)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, Hash, PartialEq, Serialize)]
 #[non_exhaustive]
-#[repr(u8)]
+#[serde(from = "u8", into = "u8")]
 pub enum CommandOptionType {
-    SubCommand = 1,
-    SubCommandGroup = 2,
-    String = 3,
-    Integer = 4,
-    Boolean = 5,
-    User = 6,
-    Channel = 7,
-    Role = 8,
-    Mentionable = 9,
-    Number = 10,
-    Attachment = 11,
+    SubCommand,
+    SubCommandGroup,
+    String,
+    Integer,
+    Boolean,
+    User,
+    Channel,
+    Role,
+    Mentionable,
+    Number,
+    Attachment,
+    /// Variant value is unknown to the library.
+    Unknown(u8),
+}
+
+impl From<u8> for CommandOptionType {
+    fn from(value: u8) -> Self {
+        match value {
+            1 => CommandOptionType::SubCommand,
+            2 => CommandOptionType::SubCommandGroup,
+            3 => CommandOptionType::String,
+            4 => CommandOptionType::Integer,
+            5 => CommandOptionType::Boolean,
+            6 => CommandOptionType::User,
+            7 => CommandOptionType::Channel,
+            8 => CommandOptionType::Role,
+            9 => CommandOptionType::Mentionable,
+            10 => CommandOptionType::Number,
+            11 => CommandOptionType::Attachment,
+            unknown => CommandOptionType::Unknown(unknown),
+        }
+    }
+}
+
+impl From<CommandOptionType> for u8 {
+    fn from(value: CommandOptionType) -> Self {
+        match value {
+            CommandOptionType::SubCommand => 1,
+            CommandOptionType::SubCommandGroup => 2,
+            CommandOptionType::String => 3,
+            CommandOptionType::Integer => 4,
+            CommandOptionType::Boolean => 5,
+            CommandOptionType::User => 6,
+            CommandOptionType::Channel => 7,
+            CommandOptionType::Role => 8,
+            CommandOptionType::Mentionable => 9,
+            CommandOptionType::Number => 10,
+            CommandOptionType::Attachment => 11,
+            CommandOptionType::Unknown(unknown) => unknown,
+        }
+    }
 }
 
 impl CommandOptionType {
@@ -348,6 +387,7 @@ impl CommandOptionType {
             CommandOptionType::Mentionable => "Mentionable",
             CommandOptionType::Number => "Number",
             CommandOptionType::Attachment => "Attachment",
+            CommandOptionType::Unknown(_) => "Unknown",
         }
     }
 }

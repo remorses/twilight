@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, Hash, PartialEq, Serialize)]
+#[non_exhaustive]
 pub enum Status {
     #[serde(rename = "dnd")]
     DoNotDisturb,
@@ -12,6 +13,9 @@ pub enum Status {
     Offline,
     #[serde(rename = "online")]
     Online,
+    /// Variant value is unknown to the library.
+    #[serde(other)]
+    Unknown,
 }
 
 #[cfg(test)]
