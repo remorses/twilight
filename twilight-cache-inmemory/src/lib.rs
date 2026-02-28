@@ -1004,7 +1004,7 @@ impl<CacheModels: CacheableModels> UpdateCache<CacheModels> for Event {
             Event::ReactionRemove(v) => cache.update(*v),
             Event::ReactionRemoveAll(v) => cache.update(v),
             Event::ReactionRemoveEmoji(v) => cache.update(v),
-            Event::Ready(v) => cache.update(*v),
+            Event::Ready(v) => cache.update(v),
             Event::RoleCreate(v) => cache.update(v),
             Event::RoleDelete(v) => cache.update(v),
             Event::RoleUpdate(v) => cache.update(v),
@@ -1031,7 +1031,7 @@ impl<CacheModels: CacheableModels> UpdateCache<CacheModels> for Event {
             | Event::EntitlementDelete(_)
             | Event::EntitlementUpdate(_)
             | Event::GatewayClose(_)
-            | Event::GatewayHeartbeat(_)
+            | Event::GatewayHeartbeat
             | Event::GatewayHeartbeatAck
             | Event::GatewayHello(_)
             | Event::GatewayInvalidateSession(_)
@@ -1047,6 +1047,7 @@ impl<CacheModels: CacheableModels> UpdateCache<CacheModels> for Event {
             | Event::ThreadMemberUpdate(_)
             | Event::TypingStart(_)
             | Event::VoiceServerUpdate(_)
+            | Event::RateLimited(_)
             | Event::WebhooksUpdate(_) => {}
         }
     }
